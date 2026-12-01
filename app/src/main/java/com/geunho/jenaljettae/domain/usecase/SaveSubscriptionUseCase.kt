@@ -1,5 +1,6 @@
 package com.geunho.jenaljettae.domain.usecase
 
+import com.geunho.jenaljettae.domain.model.ItemReminder
 import com.geunho.jenaljettae.domain.model.ManagedItem
 import com.geunho.jenaljettae.domain.model.ManagedItemType
 import com.geunho.jenaljettae.domain.model.SubscriptionDraft
@@ -14,7 +15,7 @@ class SaveSubscriptionUseCase(
     private val repository: ManagedItemRepository,
     private val imageRepository: CouponImageRepository
 ) {
-    suspend fun execute(draft: SubscriptionDraft, editingItem: ManagedItem? = null): ManagedItem {
+    suspend fun execute(draft: SubscriptionDraft, editingItem: ManagedItem? = null, reminder: ItemReminder? = editingItem?.reminder): ManagedItem {
         require(editingItem == null || editingItem.type == ManagedItemType.SUBSCRIPTION)
         val title = draft.title.trim()
         require(title.isNotEmpty()) { "구독 서비스명을 입력해주세요." }
@@ -34,10 +35,12 @@ class SaveSubscriptionUseCase(
             memo = draft.memo.trim().ifEmpty { null },
             imageFileName = savedImageFileName,
             subscriptionCycle = draft.cycle,
-            subscriptionAmount = draft.amount
+            subscriptionAmount = draft.amount,
+            reminder = reminder
         )
 
         try {
+            require(reminder == null || ReminderDatesUseCase.next(item) != null) { "알림 시간을 미래로 설정해 주세요." }
             repository.saveItem(item)
         } catch (error: Exception) {
             if (imageChange.newlyCreatedFileName != null) {

@@ -67,6 +67,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.geunho.jenaljettae.R
 import com.geunho.jenaljettae.domain.model.CouponDraft
 import com.geunho.jenaljettae.features.home.registration.RegistrationImagePreview
+import com.geunho.jenaljettae.domain.model.ManagedItemType
+import com.geunho.jenaljettae.features.home.registration.rememberReminderSaveGuard
+import com.geunho.jenaljettae.features.home.registration.RegistrationReminderSection
 import com.geunho.jenaljettae.features.home.registration.RegistrationImageSection
 import com.geunho.jenaljettae.features.home.registration.LocalOnCouponSaved
 import com.geunho.jenaljettae.features.home.registration.LocalSaveCouponUseCase
@@ -123,6 +126,7 @@ fun CouponManualEntryScreen(
 
     val expiryDate = uiState.expiryDate
     val formattedDate = expiryDate?.format(DateTimeFormatter.ofPattern("yyyy.MM.dd")) ?: "날짜 선택"
+    val canSaveReminder = rememberReminderSaveGuard(uiState.reminder)
     val canSave = uiState.canSave && saveCouponUseCase != null && onCouponSaved != null
 
     // MARK: - Expired Coupon | 오늘보다 이전 날짜이면 만료 경고 표시
@@ -375,6 +379,8 @@ fun CouponManualEntryScreen(
                 onValueChange = registrationViewModel::updateCouponNumber
             )
 
+            RegistrationReminderSection(uiState.reminder, registrationViewModel::updateReminder, uiState.expiryDate, defaultDaysBefore = 3, itemType = ManagedItemType.COUPON)
+
             // MARK: - Memo | 메모 입력 영역 펼치기
             Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.xSmall)) {
                 Row(
@@ -452,6 +458,7 @@ fun CouponManualEntryScreen(
 
                     if (useCase != null && savedCallback != null) {
                         coroutineScope.launch {
+                            if (!canSaveReminder()) return@launch
                             val savedItem = registrationViewModel.saveCoupon(using = useCase, editingItem = editingItem)
                             if (savedItem != null) savedCallback(savedItem)
                         }

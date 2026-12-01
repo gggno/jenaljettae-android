@@ -1,6 +1,7 @@
 
 package com.geunho.jenaljettae.domain.usecase
 
+import com.geunho.jenaljettae.domain.model.ItemReminder
 import com.geunho.jenaljettae.domain.model.ManagedItem
 import com.geunho.jenaljettae.domain.model.ManagedItemType
 import com.geunho.jenaljettae.domain.repository.CouponImageRepository
@@ -23,7 +24,7 @@ class SaveCouponUseCase(
         couponNumber: String,
         memo: String,
         imageUri: String? = null,
-        editingItem: ManagedItem? = null
+        editingItem: ManagedItem? = null, reminder: ItemReminder? = editingItem?.reminder
     ): ManagedItem {
         require(editingItem == null || editingItem.type == ManagedItemType.COUPON)
         val trimmedTitle = title.trim()
@@ -47,11 +48,13 @@ class SaveCouponUseCase(
             endDate = expiryDate,
             couponNumber = couponNumber.trim().ifEmpty { null },
             memo = memo.trim().ifEmpty { null },
-            imageFileName = savedImageFileName
+            imageFileName = savedImageFileName,
+            reminder = reminder
         )
 
         // MARK: - Save Item | Room 저장 실패 시 생성된 이미지 파일 정리
         try {
+            require(reminder == null || ReminderDatesUseCase.next(item) != null) { "알림 시간을 미래로 설정해 주세요." }
             repository.saveItem(item)
         } catch (error: Exception) {
             if (imageChange.newlyCreatedFileName != null) {

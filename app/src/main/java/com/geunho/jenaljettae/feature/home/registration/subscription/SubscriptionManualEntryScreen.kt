@@ -77,6 +77,10 @@ import com.geunho.jenaljettae.domain.model.SubscriptionCycle
 import com.geunho.jenaljettae.features.home.registration.LocalOnSubscriptionSaved
 import com.geunho.jenaljettae.features.home.registration.LocalSaveSubscriptionUseCase
 import com.geunho.jenaljettae.features.home.registration.RegistrationImagePreview
+import com.geunho.jenaljettae.domain.model.ManagedItemType
+import com.geunho.jenaljettae.features.home.registration.rememberReminderSaveGuard
+import com.geunho.jenaljettae.features.home.registration.RegistrationReminderSection
+import com.geunho.jenaljettae.domain.usecase.subscriptionReminderAnchor
 import com.geunho.jenaljettae.features.home.registration.RegistrationImageSection
 import com.geunho.jenaljettae.ui.components.AppNavigationHeader
 import com.geunho.jenaljettae.ui.theme.AppRadius
@@ -107,6 +111,7 @@ fun SubscriptionManualEntryScreen(
     val onSaved = LocalOnSubscriptionSaved.current
 
     val uiState by registrationViewModel.uiState.collectAsStateWithLifecycle()
+    val canSaveReminder = rememberReminderSaveGuard(uiState.reminder)
     val canSave = uiState.canSave && saveUseCase != null && onSaved != null
     val dateFormatter = remember { DateTimeFormatter.ofPattern("yyyy.MM.dd") }
     val upcomingDates = remember(uiState.subscriptionStartDate, uiState.cycle) {
@@ -350,6 +355,8 @@ fun SubscriptionManualEntryScreen(
             }
 
             // MARK: - Image | 기존 공통 이미지 추가·변경·삭제·미리보기 재사용
+            RegistrationReminderSection(uiState.reminder, registrationViewModel::updateReminder, subscriptionReminderAnchor(uiState.subscriptionStartDate, uiState.cycle, uiState.reminder), defaultDaysBefore = 1, itemType = ManagedItemType.SUBSCRIPTION)
+
             RegistrationImageSection(
                 itemName = "정기 구독",
                 imageUri = uiState.imageUri,
@@ -407,6 +414,7 @@ fun SubscriptionManualEntryScreen(
                     val savedCallback = onSaved
                     if (useCase != null && savedCallback != null) {
                         coroutineScope.launch {
+                            if (!canSaveReminder()) return@launch
                             val savedItem = registrationViewModel.saveSubscription(using = useCase, editingItem = editingItem)
                             if (savedItem != null) savedCallback(savedItem)
                         }

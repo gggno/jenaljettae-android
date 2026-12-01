@@ -21,5 +21,7 @@ data class ManagedItemEntity(
     val subscriptionAmount: Int? = null,
 
     // MARK: - Schedule | 선택 시작 시간
-    val scheduleTimeMinutes: Int? = null
+    val scheduleTimeMinutes: Int? = null,
+    val reminderDaysBefore: Int? = null,
+    val reminderTimeMinutes: Int? = null
 )

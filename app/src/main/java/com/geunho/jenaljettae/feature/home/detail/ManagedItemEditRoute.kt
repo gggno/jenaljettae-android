@@ -41,7 +41,7 @@ private data class EditDependencies(
 internal fun ManagedItemEditRoute(item: ManagedItem, onClose: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val dependencies = remember(context) {
-        val repository = RoomManagedItemRepository(AppDatabase.getInstance(context).managedItemDao())
+        val repository = RoomManagedItemRepository(AppDatabase.getInstance(context).managedItemDao(), context)
         val imageRepository = LocalCouponImageRepository(CouponImageStorage(context))
         EditDependencies(
             coupon = SaveCouponUseCase(repository, imageRepository),

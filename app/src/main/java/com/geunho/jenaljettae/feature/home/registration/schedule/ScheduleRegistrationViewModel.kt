@@ -1,6 +1,7 @@
 package com.geunho.jenaljettae.features.home.registration.schedule
 
 import androidx.lifecycle.ViewModel
+import com.geunho.jenaljettae.domain.model.ItemReminder
 import com.geunho.jenaljettae.domain.model.ManagedItem
 import com.geunho.jenaljettae.domain.model.ScheduleDraft
 import com.geunho.jenaljettae.domain.usecase.SaveScheduleUseCase
@@ -23,6 +24,7 @@ data class ScheduleRegistrationUiState(
     val isPhotoLoading: Boolean = false,
     val isSaving: Boolean = false,
     val hasSaved: Boolean = false,
+    val reminder: ItemReminder? = ItemReminder(1, 540),
     val errorMessage: String? = null
 ) {
     // MARK: - Date Validation | 종료일 유효성
@@ -60,6 +62,7 @@ class ScheduleRegistrationViewModel : ViewModel() {
             endDate = item.endDate,
             timeMinutes = item.scheduleTimeMinutes,
             memo = item.memo.orEmpty(),
+            reminder = item.reminder,
             imageUri = imageUri
         )
     }
@@ -74,6 +77,8 @@ class ScheduleRegistrationViewModel : ViewModel() {
     fun setImageUri(value: String) { _uiState.update { it.copy(imageUri = value) } }
     fun removeImage() { _uiState.update { it.copy(imageUri = null) } }
     fun setPhotoLoading(value: Boolean) { _uiState.update { it.copy(isPhotoLoading = value) } }
+    fun updateReminder(value: ItemReminder?) { _uiState.update { it.copy(reminder = value) } }
+
     fun clearError() { _uiState.update { it.copy(errorMessage = null) } }
 
     // MARK: - Save Schedule | UseCase로 저장하고 결과 반환
@@ -84,7 +89,7 @@ class ScheduleRegistrationViewModel : ViewModel() {
         _uiState.update { it.copy(isSaving = true, errorMessage = null) }
 
         return try {
-            val savedItem = using.execute(state.toDraft(), editingItem)
+            val savedItem = using.execute(state.toDraft(), editingItem, state.reminder)
             _uiState.update { it.copy(isSaving = false, hasSaved = true) }
             savedItem
         } catch (error: CancellationException) {

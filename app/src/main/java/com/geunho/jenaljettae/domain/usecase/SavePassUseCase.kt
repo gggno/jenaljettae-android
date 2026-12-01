@@ -1,5 +1,6 @@
 package com.geunho.jenaljettae.domain.usecase
 
+import com.geunho.jenaljettae.domain.model.ItemReminder
 import com.geunho.jenaljettae.domain.model.ManagedItem
 import com.geunho.jenaljettae.domain.model.ManagedItemType
 import com.geunho.jenaljettae.domain.model.PassDraft
@@ -16,7 +17,7 @@ class SavePassUseCase(
     private val imageRepository: CouponImageRepository
 ) {
     // MARK: - Execute | 필수값 확인 후 Domain 모델 생성·저장
-    suspend fun execute(draft: PassDraft, editingItem: ManagedItem? = null): ManagedItem {
+    suspend fun execute(draft: PassDraft, editingItem: ManagedItem? = null, reminder: ItemReminder? = editingItem?.reminder): ManagedItem {
         require(editingItem == null || editingItem.type == ManagedItemType.PASS)
         val title = draft.title.trim()
 
@@ -40,11 +41,13 @@ class SavePassUseCase(
             endDate = endDate,
             couponNumber = draft.passNumber.trim().ifEmpty { null },
             memo = draft.memo.trim().ifEmpty { null },
-            imageFileName = savedImageFileName
+            imageFileName = savedImageFileName,
+            reminder = reminder
         )
 
         // MARK: - Save Item | Room 실패 시 새 이미지 파일도 제거
         try {
+            require(reminder == null || ReminderDatesUseCase.next(item) != null) { "알림 시간을 미래로 설정해 주세요." }
             repository.saveItem(item)
         } catch (error: Exception) {
             if (imageChange.newlyCreatedFileName != null) {

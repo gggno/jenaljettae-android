@@ -66,6 +66,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.geunho.jenaljettae.R
 import com.geunho.jenaljettae.features.home.registration.RegistrationImagePreview
+import com.geunho.jenaljettae.domain.model.ManagedItemType
+import com.geunho.jenaljettae.features.home.registration.rememberReminderSaveGuard
+import com.geunho.jenaljettae.features.home.registration.RegistrationReminderSection
 import com.geunho.jenaljettae.features.home.registration.RegistrationImageSection
 import com.geunho.jenaljettae.features.home.registration.LocalSavePassUseCase
 import com.geunho.jenaljettae.features.home.registration.LocalOnPassSaved
@@ -104,6 +107,7 @@ fun PassManualEntryScreen(
     val startDate = uiState.startDate
     val endDate = uiState.endDate
     val isInvalidDateRange = uiState.isInvalidDateRange
+    val canSaveReminder = rememberReminderSaveGuard(uiState.reminder)
     val canSave = uiState.canSave && savePassUseCase != null && onPassSaved != null
 
     // MARK: - Date Picker State | 시작일·종료일 중 한 날짜만 선택
@@ -293,6 +297,8 @@ fun PassManualEntryScreen(
             )
 
             // MARK: - Image | 쿠폰과 동일한 공통 이미지 컴포넌트
+            RegistrationReminderSection(uiState.reminder, registrationViewModel::updateReminder, uiState.endDate, defaultDaysBefore = 1, itemType = ManagedItemType.PASS)
+
             RegistrationImageSection(
                 itemName = "이용권",
                 imageUri = uiState.imageUri,
@@ -365,6 +371,7 @@ fun PassManualEntryScreen(
                     val savedCallback = onPassSaved
                     if (useCase != null && savedCallback != null) {
                         coroutineScope.launch {
+                            if (!canSaveReminder()) return@launch
                             val savedItem = registrationViewModel.savePass(using = useCase, editingItem = editingItem)
                             if (savedItem != null) savedCallback(savedItem)
                         }

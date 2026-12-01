@@ -14,6 +14,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.CompositionLocalProvider
@@ -46,6 +47,7 @@ import com.geunho.jenaljettae.domain.usecase.SaveCouponUseCase
 import com.geunho.jenaljettae.domain.usecase.SavePassUseCase
 import com.geunho.jenaljettae.domain.usecase.SaveSubscriptionUseCase
 import com.geunho.jenaljettae.domain.usecase.SaveScheduleUseCase
+import com.geunho.jenaljettae.features.home.detail.ReminderItemListScreen
 import com.geunho.jenaljettae.features.home.HomeScreen
 import com.geunho.jenaljettae.features.home.HomeViewModel
 import com.geunho.jenaljettae.features.home.detail.ManagedItemDetailScreen
@@ -99,7 +101,9 @@ fun MainTabScreen(
                 HomeViewModel(RoomManagedItemRepository(database.managedItemDao()))
             }
         }
-    )
+    ),
+    notificationItems: List<String>? = null,
+    onNotificationHandled: () -> Unit = {}
 ) {
     // MARK: - Theme Repository | 화면 테마 저장소 생성
     val context = LocalContext.current.applicationContext
@@ -126,16 +130,31 @@ fun MainTabScreen(
     }
 
     JENALJETTAETheme(darkTheme = darkTheme) {
-        MainTabContent(themeRepository = repository, homeViewModel = homeViewModel)
+        MainTabContent(repository, homeViewModel, notificationItems, onNotificationHandled)
     }
 }
 
 // MARK: - Main Tab Content | 홈·보관함·설정 탭 및 하위 화면
 @Composable
-private fun MainTabContent(themeRepository: ThemeRepository, homeViewModel: HomeViewModel) {
+private fun MainTabContent(
+    themeRepository: ThemeRepository,
+    homeViewModel: HomeViewModel,
+    notificationItems: List<String>? = null,
+    onNotificationHandled: () -> Unit = {}
+) {
     var selectedTab by rememberSaveable { mutableStateOf(MainTab.HOME) }
     var showsRegistrationTypeSelection by rememberSaveable { mutableStateOf(false) }
     var selectedItemId by rememberSaveable { mutableStateOf<String?>(null) }
+
+    var groupedItemIds by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
+    LaunchedEffect(notificationItems) {
+        val ids = notificationItems ?: return@LaunchedEffect
+        selectedTab = MainTab.HOME
+        showsRegistrationTypeSelection = false
+        selectedItemId = ids.singleOrNull()
+        groupedItemIds = if (ids.size > 1) ArrayList(ids) else null
+        onNotificationHandled()
+    }
 
     val colors = AppTheme.colors
     val appContext = LocalContext.current.applicationContext
@@ -147,7 +166,7 @@ private fun MainTabContent(themeRepository: ThemeRepository, homeViewModel: Home
 
         val useCases = remember(context) {
             val database = AppDatabase.getInstance(context)
-            val repository = RoomManagedItemRepository(database.managedItemDao())
+            val repository = RoomManagedItemRepository(database.managedItemDao(), context)
             val imageRepository = LocalCouponImageRepository(CouponImageStorage(context))
 
             RegistrationDependencies(
@@ -223,7 +242,7 @@ private fun MainTabContent(themeRepository: ThemeRepository, homeViewModel: Home
         containerColor = colors.background,
         bottomBar = {
             // MARK: - Bottom Navigation | 상세화면에서는 탭바 숨김
-            if (selectedItemId == null) {
+            if (selectedItemId == null && groupedItemIds == null) {
                 Column {
                     NavigationBar(containerColor = colors.card) {
                         MainTab.entries.forEach { tab ->
@@ -261,6 +280,13 @@ private fun MainTabContent(themeRepository: ThemeRepository, homeViewModel: Home
                 modifier = Modifier.padding(innerPadding),
                 onBack = { selectedItemId = null }
             )
+        } else if (groupedItemIds != null) {
+            ReminderItemListScreen(
+                itemIds = groupedItemIds.orEmpty(),
+                onBack = { groupedItemIds = null },
+                onOpenDetail = { selectedItemId = it },
+                modifier = Modifier.padding(innerPadding)
+            )
         } else {
             // MARK: - Selected Tab | 홈·보관함·설정 탭
             when (selectedTab) {
@@ -290,7 +316,7 @@ private fun MainTabContent(themeRepository: ThemeRepository, homeViewModel: Home
 @Composable
 private fun LibraryDestination(onOpenDetail: (String) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current.applicationContext
-    val repository = remember(context) { RoomManagedItemRepository(AppDatabase.getInstance(context).managedItemDao()) }
+    val repository = remember(context) { RoomManagedItemRepository(AppDatabase.getInstance(context).managedItemDao(), context) }
 
     val libraryViewModel: LibraryViewModel = viewModel(
         factory = viewModelFactory { initializer { LibraryViewModel(repository) } }
@@ -303,7 +329,7 @@ private fun LibraryDestination(onOpenDetail: (String) -> Unit, modifier: Modifie
 @Composable
 private fun ManagedItemDetailDestination(itemId: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current.applicationContext
-    val repository = remember(context) { RoomManagedItemRepository(AppDatabase.getInstance(context).managedItemDao()) }
+    val repository = remember(context) { RoomManagedItemRepository(AppDatabase.getInstance(context).managedItemDao(), context) }
 
     val detailViewModel: ManagedItemDetailViewModel = viewModel(
         key = "managed_item_detail:$itemId",

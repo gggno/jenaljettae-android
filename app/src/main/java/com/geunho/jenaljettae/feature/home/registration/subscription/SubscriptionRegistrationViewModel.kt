@@ -1,6 +1,7 @@
 package com.geunho.jenaljettae.features.home.registration.subscription
 
 import androidx.lifecycle.ViewModel
+import com.geunho.jenaljettae.domain.model.ItemReminder
 import com.geunho.jenaljettae.domain.model.ManagedItem
 import com.geunho.jenaljettae.domain.model.SubscriptionCycle
 import com.geunho.jenaljettae.domain.model.SubscriptionDraft
@@ -24,6 +25,7 @@ data class SubscriptionRegistrationUiState(
     val isPhotoLoading: Boolean = false,
     val isSaving: Boolean = false,
     val hasSaved: Boolean = false,
+    val reminder: ItemReminder? = ItemReminder(1, 540),
     val errorMessage: String? = null
 ) {
     val isInvalidAmount: Boolean get() = amountText.isNotEmpty() && amountText.toIntOrNull() == null
@@ -53,6 +55,7 @@ class SubscriptionRegistrationViewModel : ViewModel() {
             subscriptionStartDate = item.startDate,
             amountText = item.subscriptionAmount?.toString().orEmpty(),
             memo = item.memo.orEmpty(),
+            reminder = item.reminder,
             imageUri = imageUri
         )
     }
@@ -65,6 +68,8 @@ class SubscriptionRegistrationViewModel : ViewModel() {
     fun setImageUri(value: String) { _uiState.update { it.copy(imageUri = value) } }
     fun removeImage() { _uiState.update { it.copy(imageUri = null) } }
     fun setPhotoLoading(value: Boolean) { _uiState.update { it.copy(isPhotoLoading = value) } }
+    fun updateReminder(value: ItemReminder?) { _uiState.update { it.copy(reminder = value) } }
+
     fun clearError() { _uiState.update { it.copy(errorMessage = null) } }
 
     // MARK: - Save | Room 저장 완료 시 동일 항목 반환
@@ -74,7 +79,7 @@ class SubscriptionRegistrationViewModel : ViewModel() {
 
         _uiState.update { it.copy(isSaving = true, errorMessage = null) }
         return try {
-            val savedItem = using.execute(state.toDraft(), editingItem)
+            val savedItem = using.execute(state.toDraft(), editingItem, state.reminder)
             _uiState.update { it.copy(isSaving = false, hasSaved = true) }
             savedItem
         } catch (error: CancellationException) {

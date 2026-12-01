@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 // MARK: - App Database | 기존 데이터를 유지하면서 일정 필드 추가
 @Database(
     entities = [ManagedItemEntity::class],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -43,6 +43,14 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // MARK: - Migration 4 to 5 | 기존 항목은 알림 꺼짐으로 유지
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE managed_items ADD COLUMN reminderDaysBefore INTEGER")
+                db.execSQL("ALTER TABLE managed_items ADD COLUMN reminderTimeMinutes INTEGER")
+            }
+        }
+
         // MARK: - Instance | 데이터베이스 인스턴스 생성
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
@@ -51,7 +59,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "jenaljettae.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                     .also { INSTANCE = it }
             }

@@ -1,6 +1,7 @@
 package com.geunho.jenaljettae.features.home.registration.coupon
 
 import androidx.lifecycle.ViewModel
+import com.geunho.jenaljettae.domain.model.ItemReminder
 import com.geunho.jenaljettae.domain.model.ManagedItem
 import com.geunho.jenaljettae.domain.usecase.SaveCouponUseCase
 import kotlinx.coroutines.CancellationException
@@ -21,6 +22,7 @@ data class CouponRegistrationUiState(
     val isLoadingPhoto: Boolean = false,
     val isSaving: Boolean = false,
     val hasSaved: Boolean = false,
+    val reminder: ItemReminder? = ItemReminder(3, 540),
     val errorMessage: String? = null
 ) {
     val canSave: Boolean
@@ -53,6 +55,7 @@ class CouponRegistrationViewModel : ViewModel() {
             expiryDate = item.endDate ?: item.startDate,
             couponNumber = item.couponNumber.orEmpty(),
             memo = item.memo.orEmpty(),
+            reminder = item.reminder,
             imageUri = imageUri
         )
     }
@@ -70,6 +73,8 @@ class CouponRegistrationViewModel : ViewModel() {
     fun setPhotoLoading(isLoading: Boolean) = _uiState.update { it.copy(isLoadingPhoto = isLoading) }
 
     // MARK: - Clear Error | 오류 안내를 닫을 때 메시지 초기화
+    fun updateReminder(value: ItemReminder?) { _uiState.update { it.copy(reminder = value) } }
+
     fun clearError() = _uiState.update { it.copy(errorMessage = null) }
 
     // MARK: - Save Coupon | 쿠폰 정보와 선택한 이미지를 UseCase에 전달
@@ -87,7 +92,8 @@ class CouponRegistrationViewModel : ViewModel() {
                 couponNumber = state.couponNumber,
                 memo = state.memo,
                 imageUri = state.imageUri,
-                editingItem = editingItem
+                editingItem = editingItem,
+                reminder = state.reminder
             )
 
             _uiState.update { it.copy(hasSaved = true) }

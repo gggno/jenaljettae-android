@@ -24,5 +24,6 @@ data class ManagedItem(
     val subscriptionAmount: Int? = null,
 
     // MARK: - Schedule | 자정부터 지난 분. 미지정이면 null
-    val scheduleTimeMinutes: Int? = null
+    val scheduleTimeMinutes: Int? = null,
+    val reminder: ItemReminder? = null
 )

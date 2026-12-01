@@ -63,6 +63,9 @@ import com.geunho.jenaljettae.R
 import com.geunho.jenaljettae.features.home.registration.LocalOnScheduleSaved
 import com.geunho.jenaljettae.features.home.registration.LocalSaveScheduleUseCase
 import com.geunho.jenaljettae.features.home.registration.RegistrationImagePreview
+import com.geunho.jenaljettae.domain.model.ManagedItemType
+import com.geunho.jenaljettae.features.home.registration.rememberReminderSaveGuard
+import com.geunho.jenaljettae.features.home.registration.RegistrationReminderSection
 import com.geunho.jenaljettae.features.home.registration.RegistrationImageSection
 import com.geunho.jenaljettae.ui.theme.AppRadius
 import com.geunho.jenaljettae.ui.theme.AppSpacing
@@ -94,6 +97,7 @@ fun ScheduleManualEntryScreen(
 
     // MARK: - UI State | ViewModel 상태
     val uiState by registrationViewModel.uiState.collectAsStateWithLifecycle()
+    val canSaveReminder = rememberReminderSaveGuard(uiState.reminder)
     val canSave = uiState.canSave && saveScheduleUseCase != null && onScheduleSaved != null
 
     // MARK: - Date State | 날짜 선택
@@ -388,6 +392,8 @@ fun ScheduleManualEntryScreen(
             }
 
             // MARK: - Image | 기존 공통 이미지 UI 사용
+            RegistrationReminderSection(uiState.reminder, registrationViewModel::updateReminder, uiState.startDate, defaultDaysBefore = 1, itemType = ManagedItemType.SCHEDULE, scheduleTimeMinutes = uiState.timeMinutes)
+
             RegistrationImageSection(
                 itemName = "일정",
                 imageUri = uiState.imageUri,
@@ -457,6 +463,7 @@ fun ScheduleManualEntryScreen(
 
                     if (useCase != null && callback != null) {
                         coroutineScope.launch {
+                            if (!canSaveReminder()) return@launch
                             val savedItem = registrationViewModel.saveSchedule(using = useCase, editingItem = editingItem)
                             if (savedItem != null) callback(savedItem)
                         }
