@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 
-private val Context.settingsDataStore by preferencesDataStore(name = "jenaljettae_settings")
+internal val Context.settingsDataStore by preferencesDataStore(name = "jenaljettae_settings")
 
 // MARK: - DataStore Theme Repository | 화면 테마 저장
 class DataStoreThemeRepository(context: Context) : ThemeRepository {

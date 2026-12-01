@@ -13,6 +13,7 @@ import com.geunho.jenaljettae.MainActivity
 import com.geunho.jenaljettae.R
 import com.geunho.jenaljettae.data.local.AppDatabase
 import com.geunho.jenaljettae.data.repository.RoomManagedItemRepository
+import com.geunho.jenaljettae.data.repository.DataStoreNotificationSettingsRepository
 import com.geunho.jenaljettae.domain.model.ManagedItem
 import com.geunho.jenaljettae.domain.model.ManagedItemType
 import com.geunho.jenaljettae.domain.usecase.ReminderDatesUseCase
@@ -21,6 +22,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Instant
@@ -50,6 +54,17 @@ object ReminderScheduler {
         }
     }
 
+    // MARK: - Global Settings | 전체 알림 변경과 예약 갱신을 한 큐에서 처리
+    suspend fun setNotificationsEnabled(context: Context, enabled: Boolean) {
+        val app = context.applicationContext
+        withContext(Dispatchers.IO + NonCancellable) {
+            mutex.withLock {
+                DataStoreNotificationSettingsRepository(app).setEnabled(enabled)
+                reconcile(app, receivedTime = null, discardPrevious = true)
+            }
+        }
+    }
+
     @SuppressLint("ScheduleExactAlarm")
     private suspend fun reconcile(context: Context, receivedTime: Long?, discardPrevious: Boolean) {
         val state = context.getSharedPreferences("reminder_scheduler", Context.MODE_PRIVATE)
@@ -60,9 +75,10 @@ object ReminderScheduler {
         permissions.ensureChannel()
         val alarms = context.getSystemService(AlarmManager::class.java)
 
-        if (!permissions.canSchedule()) {
+        val enabled = DataStoreNotificationSettingsRepository(context).isEnabled.first()
+        if (!enabled || !permissions.canSchedule()) {
             if (previous != 0L) alarms.cancel(alarmIntent(context, previous))
-            state.edit().remove(KEY_NEXT).commit()
+            check(state.edit().remove(KEY_NEXT).commit()) { "알림 예약 상태 초기화 실패" }
             return
         }
 

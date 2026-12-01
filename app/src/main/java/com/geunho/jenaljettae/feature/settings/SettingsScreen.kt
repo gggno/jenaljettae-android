@@ -20,7 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,7 +36,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -45,6 +43,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.geunho.jenaljettae.data.notification.ReminderPermissions
+import com.geunho.jenaljettae.data.notification.ReminderScheduler
+import com.geunho.jenaljettae.data.repository.DataStoreNotificationSettingsRepository
 import com.geunho.jenaljettae.domain.repository.NotificationPermissionRepository
 import com.geunho.jenaljettae.domain.repository.ThemeRepository
 import com.geunho.jenaljettae.ui.theme.AppIcon
@@ -64,8 +65,16 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current.applicationContext
     val version = remember(context) { getVersionLabel(context) }
+    val notificationSettingsRepository = remember(context) { DataStoreNotificationSettingsRepository(context) }
+    val permissions = remember(context) { ReminderPermissions(context) }
     val settingsViewModel: SettingsViewModel = viewModel(
-        factory = viewModelFactory { initializer { SettingsViewModel(themeRepository, notificationPermissionRepository, version) } }
+        factory = viewModelFactory {
+            initializer {
+                SettingsViewModel(themeRepository, notificationPermissionRepository, version, notificationSettingsRepository, permissions::canSchedule) { enabled ->
+                    ReminderScheduler.setNotificationsEnabled(context, enabled)
+                }
+            }
+        }
     )
     val uiState by settingsViewModel.uiState.collectAsStateWithLifecycle()
     var page by rememberSaveable { mutableStateOf(SettingsPage.MAIN) }
@@ -92,7 +101,15 @@ fun SettingsScreen(
             onTheme = { page = SettingsPage.THEME },
             modifier = modifier
         )
-        SettingsPage.NOTIFICATION -> SettingsPlaceholderScreen(onBack = { page = SettingsPage.MAIN }, modifier = modifier)
+        SettingsPage.NOTIFICATION -> NotificationSettingsScreen(
+            uiState = uiState,
+            onEnabledChange = settingsViewModel::setNotificationsEnabled,
+            onRefreshPermission = settingsViewModel::refreshNotificationStatus,
+            onDismissPermissionAlert = settingsViewModel::dismissNotificationPermissionAlert,
+            onDismissError = settingsViewModel::dismissNotificationError,
+            onBack = { page = SettingsPage.MAIN },
+            modifier = modifier
+        )
         SettingsPage.THEME -> ThemeSettingsScreen(
             selectedTheme = uiState.selectedTheme,
             onSelectTheme = settingsViewModel::selectTheme,
@@ -140,51 +157,6 @@ private fun SettingsSection(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.small)) {
         Text(title, style = AppTypography.body, color = colors.textPrimary)
         content()
-    }
-}
-
-// MARK: - Settings Menu Row | 설정 공통 메뉴 행
-@Composable
-private fun SettingsMenuRow(
-    @DrawableRes iconRes: Int,
-    title: String,
-    value: String,
-    onClick: (() -> Unit)? = null
-) {
-    val colors = AppTheme.colors
-    val shape = RoundedCornerShape(16.dp)
-    val clickableModifier = if (onClick == null) Modifier else Modifier.clickable(onClick = onClick)
-
-    Row(
-        modifier = Modifier.fillMaxWidth().clip(shape).background(colors.textPrimary.copy(alpha = 0.045f))
-            .then(clickableModifier).heightIn(min = 52.dp).padding(AppSpacing.small),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(AppSpacing.small)
-    ) {
-        Icon(painterResource(iconRes), contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(22.dp))
-        Text(title, style = AppTypography.body, color = colors.textPrimary)
-        Spacer(Modifier.weight(1f))
-        Text(value, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-        if (onClick != null) {
-            Icon(painterResource(AppIcon.chevronRight), contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(16.dp))
-        }
-    }
-}
-
-// MARK: - Settings Placeholder Screen | 알림 설정 준비 화면
-@Composable
-private fun SettingsPlaceholderScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
-    val colors = AppTheme.colors
-    Column(modifier = modifier.fillMaxSize().background(colors.background)) {
-        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = AppSpacing.screenHorizontal), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(painterResource(AppIcon.back), contentDescription = "뒤로가기", tint = colors.textPrimary, modifier = Modifier.size(24.dp))
-            }
-            Text("알림 설정", style = AppTypography.body, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
-        }
-        androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("설정 화면 개발 예정", style = AppTypography.body, color = colors.textSecondary)
-        }
     }
 }
 
