@@ -90,4 +90,6 @@ dependencies {
 
     // MARK: - DataStore | 화면 테마 설정 저장
     implementation("androidx.datastore:datastore-preferences:1.3.0")
+
+    implementation("androidx.fragment:fragment:1.8.9")
 }

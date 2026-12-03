@@ -229,10 +229,31 @@ class HomeViewModel(
         }
 
         val currentDate = LocalDate.now()
+        val endDate = item.endDate ?: item.startDate
 
         val statusLabel = when {
+            eventDate.isBefore(currentDate) -> {
+                when (item.type) {
+                    ManagedItemType.COUPON -> "만료"
+
+                    ManagedItemType.PASS -> "종료"
+
+                    ManagedItemType.SUBSCRIPTION -> "지난 결제일"
+
+                    ManagedItemType.SCHEDULE -> {
+                        if (endDate.isBefore(currentDate)) {
+                            "종료"
+                        } else {
+                            "진행중"
+                        }
+                    }
+                }
+            }
+
             eventDate == currentDate -> "오늘"
+
             eventDate == currentDate.plusDays(1) -> "내일"
+
             else -> "예정"
         }
 
