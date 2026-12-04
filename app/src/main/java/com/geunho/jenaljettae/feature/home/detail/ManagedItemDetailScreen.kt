@@ -302,9 +302,10 @@ private fun DetailPrimaryMetrics(item: ManagedItem, today: LocalDate) {
                 DetailDuration(item)
             }
             ManagedItemType.SUBSCRIPTION -> {
+                val startLabel = if (item.startDate.isAfter(today)) "첫 결제 예정일" else "구독 시작일"
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AppSpacing.medium)) {
-                    Box(Modifier.weight(1f)) { DetailMetric("구독 시작일", dateText(item.startDate)) }
-                    nextBillingDate(item, today)?.let { date ->
+                    Box(Modifier.weight(1f)) { DetailMetric(startLabel, dateText(item.startDate)) }
+                    item.subscriptionCycle?.nextRecurringBillingDate(item.startDate, today)?.let { date ->
                         Box(Modifier.weight(1f)) { DetailMetric("다음 결제일", dateText(date)) }
                     }
                 }
@@ -563,7 +564,7 @@ private fun detailStatus(item: ManagedItem, today: LocalDate): String {
         ManagedItemType.SUBSCRIPTION -> when {
             start.isAfter(today) -> detailDayCount(today, start)
             start == today -> "오늘 구독 시작"
-            nextBillingDate(item, today) == today -> "오늘 갱신 예정"
+            item.subscriptionCycle?.nextRecurringBillingDate(start, today) == today -> "오늘 갱신 예정"
             else -> "구독중"
         }
     }
@@ -576,12 +577,6 @@ private fun detailDayCount(today: LocalDate, target: LocalDate): String {
         difference > 0L -> "D-$difference"
         else -> "D+${-difference}"
     }
-}
-
-private fun nextBillingDate(item: ManagedItem, today: LocalDate): LocalDate? {
-    if (item.type != ManagedItemType.SUBSCRIPTION) return null
-    if (!item.startDate.isBefore(today)) return item.startDate
-    return item.subscriptionCycle?.upcomingBillingDates(item.startDate, count = 1, referenceDate = today, includeStartDate = false)?.firstOrNull()
 }
 
 private enum class DetailPhase { UPCOMING, ONGOING, LAST_DAY, ENDED }
@@ -614,7 +609,7 @@ private fun detailPeriod(item: ManagedItem, today: LocalDate): DetailPeriod? {
             if (today.isBefore(from)) {
                 return DetailPeriod("구독 시작 전", "D-${ChronoUnit.DAYS.between(today, from)}", 0.0, DetailPhase.UPCOMING)
             }
-            to = cycle.upcomingBillingDates(item.startDate, count = 1, referenceDate = today, includeStartDate = false).firstOrNull() ?: return null
+            to = cycle.nextRecurringBillingDate(item.startDate, today) ?: return null
             val previousMonth = YearMonth.from(to).minusMonths(cycle.intervalMonths)
             val previousDate = cycle.billingDate(item.startDate, previousMonth) ?: return null
             from = maxOf(item.startDate, previousDate)

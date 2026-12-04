@@ -23,6 +23,9 @@ enum class SubscriptionCycle(val rawValue: String, val title: String, val interv
         return targetMonth.atDay(minOf(startDate.dayOfMonth, targetMonth.lengthOfMonth()))
     }
 
+    fun nextRecurringBillingDate(startDate: LocalDate, referenceDate: LocalDate): LocalDate? =
+        upcomingBillingDates(startDate, count = 1, referenceDate = referenceDate).firstOrNull()
+
     // MARK: - Upcoming Dates | 시작일 포함 여부를 선택해 오늘 이후 일정 조회
     fun upcomingBillingDates(
         startDate: LocalDate,

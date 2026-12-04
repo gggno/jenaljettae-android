@@ -127,7 +127,7 @@ class LibraryViewModel(private val repository: ManagedItemRepository) : ViewMode
             ManagedItemType.SUBSCRIPTION -> when {
                 start.isAfter(today) -> dDay(today, start)
                 start == today -> "오늘 구독 시작"
-                nextBillingDate(item, today) == today -> "오늘 갱신 예정"
+                item.subscriptionCycle?.nextRecurringBillingDate(start, today) == today -> "오늘 갱신 예정"
                 else -> "구독중"
             }
         }
@@ -137,10 +137,15 @@ class LibraryViewModel(private val repository: ManagedItemRepository) : ViewMode
     fun subtitle(item: ManagedItem, today: LocalDate = LocalDate.now()): String = when (item.type) {
         ManagedItemType.COUPON -> "쿠폰 · ${shortDate(item.endDate ?: item.startDate)} 만료"
         ManagedItemType.PASS -> "이용권 · ${shortDate(item.endDate ?: item.startDate)} 종료"
-        ManagedItemType.SUBSCRIPTION -> when {
-            item.startDate.isAfter(today) -> "정기 구독 · ${shortDate(item.startDate)} 시작"
-            nextBillingDate(item, today) != null -> "정기 구독 · 다음 결제 ${shortDate(nextBillingDate(item, today)!!)}"
-            else -> "정기 구독 · ${shortDate(item.startDate)} 시작"
+        ManagedItemType.SUBSCRIPTION -> {
+            val start = item.startDate
+            if (start.isAfter(today)) {
+                "정기 구독 · 첫 결제 예정 ${shortDate(start)}"
+            } else {
+                val nextDate = item.subscriptionCycle?.nextRecurringBillingDate(start, today)
+                if (nextDate != null) "정기 구독 · 다음 결제 ${shortDate(nextDate)}"
+                else "정기 구독 · ${shortDate(start)} 시작"
+            }
         }
         ManagedItemType.SCHEDULE -> {
             val time = item.scheduleTimeMinutes?.let { " %02d:%02d".format(it / 60, it % 60) }.orEmpty()
@@ -160,19 +165,12 @@ class LibraryViewModel(private val repository: ManagedItemRepository) : ViewMode
     private fun relevantDate(item: ManagedItem, today: LocalDate): LocalDate = when (item.type) {
         ManagedItemType.COUPON, ManagedItemType.PASS -> item.endDate ?: item.startDate
         ManagedItemType.SCHEDULE -> if (item.startDate.isAfter(today)) item.startDate else item.endDate ?: item.startDate
-        ManagedItemType.SUBSCRIPTION -> nextBillingDate(item, today) ?: item.startDate
-    }
-
-    // MARK: - Billing | 정기 구독 다음 결제일
-    private fun nextBillingDate(item: ManagedItem, today: LocalDate): LocalDate? {
-        if (item.type != ManagedItemType.SUBSCRIPTION) return null
-        if (!item.startDate.isBefore(today)) return item.startDate
-        return item.subscriptionCycle?.upcomingBillingDates(
-            startDate = item.startDate,
-            count = 1,
-            referenceDate = today,
-            includeStartDate = false
-        )?.firstOrNull()
+        ManagedItemType.SUBSCRIPTION -> {
+            // 시작 전과 시작 당일에는 최초 결제일을 날짜순 정렬에 사용한다.
+            val start = item.startDate
+            if (start.isBefore(today)) item.subscriptionCycle?.nextRecurringBillingDate(start, today) ?: start
+            else start
+        }
     }
 
     private fun shortDate(date: LocalDate): String = date.format(dateFormatter)
